@@ -1,52 +1,149 @@
-import random, sys
-from enum import IntEnum, auto
-
-
-class Dir(IntEnum):
-    N = 0b1110
-    E = 0b1101
-    S = 0b1011
-    W = 0b0111
-    aN = auto()
-    aE = auto()
-    aS = auto()
-    aW = auto()
+import sys
+import random
 
 
 class maze():
     def __init__(self, dic):
-        self.height = int(dict.get("HEIGHT"))
-        self.width = int(dict.get("WIDTH"))
-        self.perfect = str(dict.get("PERFECT"))
-        self.entry = tuple(dict.get("ENTRY"))
-        self.exit = tuple(dict.get("EXIT"))
-        if dict.get("SEED") != "0":
-            self.seed = random.seed(dict.get("SEED"))
+        self.height = int(dic.get("HEIGHT"))
+        self.width = int(dic.get("WIDTH"))
+        self.perfect = str(dic.get("PERFECT"))
+        self.entry = tuple(int(v) for v in dic.get("ENTRY").split(","))
+        self.exit = tuple(int(v) for v in dic.get("EXIT").split(","))
+        if dic.get("SEED") != "0":
+            random.seed(dic.get("SEED"))
         else:
-            self.seed = random.seed()
+            random.seed()
+
+    def write_hex(self, filename="maze.txt"):
+        with open(filename, "w") as f:
+            for row in self.list_dict:
+                line = ""
+                for cell in row:
+                    line += format(cell["walls"], "X")  # hex uppercase
+                f.write(line + "\n")
 
     def maze_gen(self):
-        self.total = self.width * self.height
-        arr = [['f' for _ in range(self.width)] for _ in range(self.height)]
-        loc_width, loc_height = self.entry
+        total = self.width * self.height
+        list_dict = [[{"marked": False, "walls": 0b1111}
+                      for _ in range(self.width)] for _ in range(self.height)]
+        self.list_dict = list_dict
+        x, y = 0, 0
+        self.x = x
+        self.y = y
+        marked = 0
+        last_multioption = []
+        while marked != total:
+            if list_dict[y][x]["walls"] not in (1, 2, 4, 8):
+                last_multioption.append([x, y])
+            self.x = x
+            self.y = y
+            choice = self.Random()
+            if choice == "Error":
+                if last_multioption:
+                    x, y = last_multioption.pop()
+                    self.x = x
+                    self.y = y
+                    choice = self.Random()
+                if choice == "Error":
+                    continue
+            if choice == "N":
+                list_dict[y][x]["walls"] &= ~0b1000
+                list_dict[y - 1][x]["walls"] &= ~0b0100
+                y -= 1
+            elif choice == "S":
+                list_dict[y][x]["walls"] &= ~0b0100
+                list_dict[y + 1][x]["walls"] &= ~0b1000
+                y += 1
+            elif choice == "E":
+                list_dict[y][x]["walls"] &= ~0b0010
+                list_dict[y][x + 1]["walls"] &= ~0b0001
+                x += 1
+            elif choice == "W":
+                list_dict[y][x]["walls"] &= ~0b0001
+                list_dict[y][x - 1]["walls"] &= ~0b0010
+                x -= 1
+            if not list_dict[y][x]["marked"]:
+                list_dict[y][x]["marked"] = True
+                marked += 1
+        return list_dict
 
+    def logostamp(self):
+        placeable = False
+        for y in range(self.height):
+            for x in range(self.width):
+                placeable = self.hardlogo(x, y)
+                if placeable:
+                    break
+            if placeable:
+                break
+        if not placeable:
+            print("42error: No available space to place 42")
+        else:
+            for n in self.fortytwo:
+                xtmp, ytmp = n
+                self.list_dict[ytmp][xtmp]["marked"] = True
 
+    def hardlogo(self, x, y) -> bool:
+        fortytwo = [[x - 3, y - 2],
+                    [x - 3, y - 1],
+                    [x - 3, y],
+                    [x - 2, y],
+                    [x - 1, y],
+                    [x - 1, y + 1],
+                    [x - 1, y + 2],
+                    [x + 1, y - 2],
+                    [x + 2, y - 2],
+                    [x + 3, y - 2],
+                    [x + 3, y - 1],
+                    [x + 3, y],
+                    [x + 2, y],
+                    [x + 1, y],
+                    [x + 1, y + 1],
+                    [x + 1, y + 2],
+                    [x + 2, y + 2],
+                    [x + 3, y + 2]]
+        self.fortytwo = fortytwo
 
+        for loc in fortytwo:
+            lx, ly = loc
+            if not (0 <= lx < self.width and 0 <= ly < self.height):
+                return False
+            if list(loc) == list(self.entry) or list(loc) == list(self.exit):
+                return False
+        return True
 
-class cell(maze):
-    def __init__(self, walls):
-        
+    def Random(self) -> str:
+        choice = []
+        x = self.x
+        y = self.y
+        if x > 0 and self.list_dict[y][x - 1]["marked"] is False:
+            choice.append("W")
+        if x < self.width - 1 and self.list_dict[y][x + 1]["marked"] is False:
+            choice.append("E")
+        if y > 0 and self.list_dict[y - 1][x]["marked"] is False:
+            choice.append("N")
+        if y < self.height - 1 and self.list_dict[y + 1][x]["marked"] is False:
+            choice.append("S")
+        try:
+            choice = random.choice(choice)
+        except IndexError:
+            return "Error"
+        return choice
 
 
 if __name__ == "__main__":
     try:
-        name = sys.argv()
-        with open(name[1]) as file:
-            info = file.read()
+        name = sys.argv
+        dic = dict()
+        with open(name[1]) as file1:
+            info = file1.read()
             tmp = info.split("\n")
             for i in tmp:
-                dic = dict()
-                key, inp = i.split('=')
-                dic.update({key: inp})
+                if '=' in i:
+                    key, inp = i.split('=', 1)
+                    dic.update({key: inp})
+        m = maze(dic)
+        m.maze_gen()
+        m.write_hex("maze.txt")
     except FileNotFoundError:
         print("File not found")
